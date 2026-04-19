@@ -1,43 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-USER="cs2"
 SESSION="cs2"
-GAMEROOT="/home/cs2/Steam/steamapps/common/Counter-Strike Global Offensive"
-WORKDIR="$GAMEROOT/game/bin/linuxsteamrt64"
-STEAMCMD_LINUX64="/home/cs2/steamcmd/linux64"
 
+WORKDIR="/home/csgo/Steam/steamapps/common/Counter-Strike Global Offensive/game/bin/linuxsteamrt64"
 
-CMD="./cs2 \
--dedicated \
--console \
+CMD="export LD_LIBRARY_PATH=\"$WORKDIR:\$LD_LIBRARY_PATH\" && ./cs2 \
 -usercon \
--port 27015 \
+-dedicated \
+-nomaster \
+-port 27016 \
+-maxplayers_override 20 \
 +game_type 0 \
 +game_mode 1 \
-+map de_mirage \
-+sv_lan 1 \
-+maxplayers 10"
-
-
-PRE_RUN="export LD_LIBRARY_PATH=\"$WORKDIR:\$LD_LIBRARY_PATH\"; \
-mkdir -p ~/.steam/sdk64; \
-ln -sf $STEAMCMD_LINUX64/steamclient.so ~/.steam/sdk64/steamclient.so; "
++exec server.cfg \
++mapgroup mg_bomb \
++map de_dust2 \
++sv_lan 1"
 
 case "${1:-}" in
   start)
-    echo "Starting CS2 Server as user $USER..."
-    sudo -iu "$USER" tmux new-session -d -s "$SESSION" -c "$WORKDIR" "bash -c '$PRE_RUN exec $CMD'"
+    echo "Starting CS2 Server in tmux session: $SESSION..."
+    sudo -iu csgo tmux new-session -d -s "$SESSION" -c "$WORKDIR" "$CMD"
     ;;
   stop)
-    echo "Stopping CS2 Session..."
-    sudo -iu "$USER" tmux kill-session -t "$SESSION"
+    echo "Stopping CS2 Server..."
+    sudo -iu csgo tmux kill-session -t "$SESSION"
     ;;
   attach)
-    sudo -iu "$USER" tmux attach -t "$SESSION"
+    sudo -iu csgo tmux attach -t "$SESSION"
     ;;
   status)
-    sudo -iu "$USER" tmux ls 2>/dev/null || echo "No CS2 sessions running."
+    sudo -iu csgo tmux ls | grep "$SESSION" || echo "CS2 Server is not running."
     ;;
   restart)
     $0 stop || true
@@ -45,7 +39,7 @@ case "${1:-}" in
     $0 start
     ;;
   *)
-    echo "Usage: cs2ctl {start|stop|restart|attach|status}" >&2
+    echo "Usage: $0 {start|stop|restart|attach|status}" >&2
     exit 2
     ;;
 esac
